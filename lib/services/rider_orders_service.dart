@@ -13,12 +13,14 @@ class RiderOrdersService {
   String get _riderId => _auth.currentUser!.uid;
 
   // ---------------------------------------------------------------------------
-  // AVAILABLE ORDERS
+  // AVAILABLE ORDERS (AFTER DOCTOR APPROVAL)
   // ---------------------------------------------------------------------------
   Stream<List<OrderModel>> availableOrdersStream() {
     return _firestore
         .collection('orders')
-        .where('status', isEqualTo: 'pending')
+        .where('status', isEqualTo: 'doctor_approved')
+        .where('riderId', isNull: true)
+        .orderBy('createdAt', descending: true)
         .snapshots()
         .map(
           (snap) =>
@@ -27,12 +29,13 @@ class RiderOrdersService {
   }
 
   // ---------------------------------------------------------------------------
-  // LATEST PENDING ORDER (FOR AUTO POPUP)
+  // LATEST APPROVED ORDER (FOR AUTO POPUP)
   // ---------------------------------------------------------------------------
   Stream<OrderModel?> latestPendingOrderStream() {
     return _firestore
         .collection('orders')
-        .where('status', isEqualTo: 'pending')
+        .where('status', isEqualTo: 'doctor_approved')
+        .where('riderId', isNull: true)
         .orderBy('createdAt', descending: true)
         .limit(1)
         .snapshots()
@@ -58,8 +61,9 @@ class RiderOrdersService {
         throw Exception('Order not found');
       }
 
-      if (snap.get('status') != 'pending') {
-        throw Exception('Order already accepted');
+      // 🔥 IMPORTANT CHANGE
+      if (snap.get('status') != 'doctor_approved') {
+        throw Exception('Order not available for pickup');
       }
 
       tx.update(orderRef, {
@@ -125,7 +129,7 @@ class RiderOrdersService {
       // ---------------- CREDIT EARNINGS ONCE ----------------
       if (status == 'delivered' && !alreadyCredited) {
         tx.set(riderRef, {
-          'totalEarnings': FieldValue.increment(100), // ₹100 per order
+          'totalEarnings': FieldValue.increment(100),
           'totalOrdersCompleted': FieldValue.increment(1),
           'lastUpdatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));

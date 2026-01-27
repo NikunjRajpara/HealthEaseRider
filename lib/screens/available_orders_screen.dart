@@ -23,9 +23,12 @@ class AvailableOrdersScreen extends StatelessWidget {
         if (snapshot.hasError) {
           return Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(
-              'Failed to load orders\n${snapshot.error}',
-              textAlign: TextAlign.center,
+            child: Center(
+              child: Text(
+                'Failed to load available orders\n${snapshot.error}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.red),
+              ),
             ),
           );
         }
@@ -38,8 +41,9 @@ class AvailableOrdersScreen extends StatelessWidget {
             padding: EdgeInsets.all(32),
             child: Center(
               child: Text(
-                'No orders available right now',
+                'No doctor-approved orders available',
                 style: TextStyle(color: Colors.grey),
+                textAlign: TextAlign.center,
               ),
             ),
           );
@@ -47,16 +51,37 @@ class AvailableOrdersScreen extends StatelessWidget {
 
         // ---------------- LIST ----------------
         return ListView.separated(
-          physics: const NeverScrollableScrollPhysics(), // ✅ KEY FIX
-          shrinkWrap: true, // ✅ KEY FIX
+          physics: const NeverScrollableScrollPhysics(),
+          shrinkWrap: true,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           itemCount: orders.length,
           separatorBuilder: (_, __) => const SizedBox(height: 12),
           itemBuilder: (context, i) {
             final order = orders[i];
+
             return OrderCard(
               order: order,
               onAccept: () async {
-                await RiderOrdersService.instance.acceptOrder(order.id);
+                try {
+                  await RiderOrdersService.instance.acceptOrder(order.id);
+
+                  if (!context.mounted) return;
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Order accepted successfully'),
+                    ),
+                  );
+                } catch (e) {
+                  if (!context.mounted) return;
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to accept order: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
               },
             );
           },

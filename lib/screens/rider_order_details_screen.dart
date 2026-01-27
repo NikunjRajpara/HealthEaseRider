@@ -7,13 +7,16 @@ class RiderOrderDetailsScreen extends StatelessWidget {
 
   const RiderOrderDetailsScreen({super.key, required this.order});
 
+  bool get _isAssigned => order.status == 'assigned';
+  bool get _isPickedUp => order.status == 'picked_up';
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey.shade100,
       appBar: AppBar(title: const Text('Order Details'), elevation: 0),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
         child: Column(
           children: [
             // ---------------- CUSTOMER INFO ----------------
@@ -82,12 +85,11 @@ class RiderOrderDetailsScreen extends StatelessWidget {
             // ---------------- DELIVERY ----------------
             _SectionCard(
               title: 'Delivery Address',
-              trailing: Icons.navigation,
+              trailing: Icons.location_on,
               child: Text(
-                (order.deliveryAddress ?? '').isNotEmpty
-                    ? order.deliveryAddress!
+                order.deliveryAddress.isNotEmpty
+                    ? order.deliveryAddress
                     : 'Delivery address not available',
-
                 style: TextStyle(color: Colors.grey.shade700),
               ),
             ),
@@ -98,27 +100,52 @@ class RiderOrderDetailsScreen extends StatelessWidget {
       // ---------------- ACTION BUTTONS ----------------
       bottomNavigationBar: Padding(
         padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Decline'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FilledButton(
-                onPressed: () async {
-                  await RiderOrdersService.instance.acceptOrder(order.id);
-                  Navigator.pop(context);
-                },
-                child: const Text('Accept Order'),
-              ),
-            ),
-          ],
-        ),
+        child: _buildActionButtons(context),
       ),
+    );
+  }
+
+  Widget _buildActionButtons(BuildContext context) {
+    // ORDER JUST ASSIGNED → PICK UP
+    if (_isAssigned) {
+      return FilledButton(
+        onPressed: () async {
+          await RiderOrdersService.instance.updateStatus(order.id, 'picked_up');
+
+          if (!context.mounted) return;
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Order marked as picked up')),
+          );
+
+          Navigator.pop(context);
+        },
+        child: const Text('Mark as Picked Up'),
+      );
+    }
+
+    // ORDER PICKED UP → DELIVER
+    if (_isPickedUp) {
+      return FilledButton(
+        onPressed: () async {
+          await RiderOrdersService.instance.updateStatus(order.id, 'delivered');
+
+          if (!context.mounted) return;
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Order delivered successfully')),
+          );
+
+          Navigator.pop(context);
+        },
+        child: const Text('Mark as Delivered'),
+      );
+    }
+
+    // FALLBACK
+    return OutlinedButton(
+      onPressed: () => Navigator.pop(context),
+      child: const Text('Back'),
     );
   }
 }

@@ -6,11 +6,12 @@ class RiderDashboardService {
   RiderDashboardService._();
   static final instance = RiderDashboardService._();
 
-  final _firestore = FirebaseFirestore.instance;
-  final _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
 
   Stream<RiderStats> statsStream() {
     final rider = _auth.currentUser;
+
     if (rider == null) {
       return Stream.value(
         const RiderStats(pending: 0, active: 0, completed: 0),
@@ -24,17 +25,23 @@ class RiderDashboardService {
 
       for (final doc in snapshot.docs) {
         final data = doc.data();
-        final status = data['status'];
-        final riderId = data['riderId'];
 
-        if (status == 'pending') {
+        final String? status = data['status'];
+        final String? riderId = data['riderId'];
+
+        // 🟠 PENDING → doctor approved & no rider assigned
+        if (status == 'doctor_approved' && riderId == null) {
           pending++;
         }
 
+        // 🔵 ACTIVE → assigned / picked up for this rider
         if (riderId == rider.uid) {
           if (status == 'assigned' || status == 'picked_up') {
             active++;
-          } else if (status == 'delivered') {
+          }
+
+          // 🟢 COMPLETED → delivered by this rider
+          if (status == 'delivered') {
             completed++;
           }
         }
